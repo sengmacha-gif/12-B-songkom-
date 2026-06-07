@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>12B សង្គម - Mobile Vertical Master 90FPS</title>
+    <!-- GSAP for Ultra-Smooth High-Performance Motion -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <style>
+        :root {
+            --bg-vintage: #e5dec9;
+            --card-glass: rgba(255, 255, 255, 0.35);
+            --border-glass: rgba(0, 0, 0, 0.12);
+            --text-primary: #2b2b2b;
+            --text-secondary: #656054;
+            --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            --font-serif: 'Georgia', serif;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body, html {
+            width: 100%;
+            height: 100%;
+            background-color: #0b0b0d;
+            font-family: var(--font-sans);
+            overflow-x: hidden;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-start;
+            align-items: center;
+            padding: 15px;
+            gap: 15px;
+        }
+
+        /* --- MOBILE SCREEN RECORD MODE --- */
+        body.recording-mode {
+            padding: 0 !important;
+            justify-content: center;
+            overflow: hidden;
+        }
+        body.recording-mode .control-panel,
+        body.recording-mode .top-bar {
+            display: none !important;
+        }
+        body.recording-mode .canvas-wrapper {
+            width: 100vw;
+            height: 100vh;
+            max-width: none;
+            max-height: none;
+            border-radius: 0;
+            box-shadow: none;
+        }
+
+        /* --- TOP CONTROL BAR --- */
+        .top-bar {
+            width: 100%;
+            max-width: 430px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 2000;
+            padding: 0 5px;
+        }
+
+        .record-btn {
+            background: #ff3b30;
+            color: #fff;
+            border: none;
+            padding: 8px 16px;
+            font-size: 11px;
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            border-radius: 20px;
+            cursor: pointer;
+            box-shadow: 0 4px 12px rgba(255, 59, 48, 0.3);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        /* --- TRUE 9:16 VERTICAL MOBILE CANVAS --- */
+        .canvas-wrapper {
+            width: 100%;
+            max-width: 430px; /* Perfect match for modern smartphones */
+            aspect-ratio: 9/16;
+            position: relative;
+            background: var(--bg-vintage);
+            background-image: radial-gradient(circle, rgba(0,0,0,0.04) 1px, transparent 1px);
+            background-size: 20px 20px;
+            overflow: hidden;
+            box-shadow: 0 25px 60px rgba(0, 0, 0, 0.6);
+            border-radius: 24px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .vignette {
+            position: absolute;
+            inset: 0;
+            z-index: 9;
+            pointer-events: none;
+            background: radial-gradient(circle, transparent 40%, rgba(0, 0, 0, 0.25) 100%);
+            mix-blend-mode: multiply;
+        }
+
+        /* --- MOBILE HUD INTERFACE --- */
+        .modern-hud {
+            position: absolute;
+            inset: 0;
+            z-index: 10;
+            pointer-events: none;
+            padding: 20px;
+            color: var(--text-primary);
+            font-size: 10px;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+        }
+        .hud-top-left { position: absolute; top: 20px; left: 20px; display: flex; align-items: center; gap: 6px; font-weight: bold; }
+        .hud-dot { width: 6px; height: 6px; background: #ff3b30; border-radius: 50%; box-shadow: 0 0 8px #ff3b30; }
+        .hud-top-right { position: absolute; top: 20px; right: 20px; font-family: monospace; font-weight: 600; color: var(--text-secondary); }
+        .hud-bottom-left { position: absolute; bottom: 20px; left: 20px; color: var(--text-secondary); line-height: 1.5; font-size: 9px; }
+        .hud-bottom-right { position: absolute; bottom: 20px; right: 20px; text-align: right; color: var(--text-secondary); font-size: 9px; }
+
+        /* --- VERTICAL SCENE CONFIGURATION (NO CUT-OFFS) --- */
+        .scene {
+            position: absolute;
+            inset: 0;
+            opacity: 0;
+            visibility: hidden;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 40px 25px;
+            gap: 25px;
+            z-index: 2;
+        }
+        .active-scene { opacity: 1; visibility: visible; }
+
+        /* Vertical Mobile Media Frame */
+        .media-frame {
+            position: relative;
+            background: var(--card-glass);
+            backdrop-filter: blur(15px);
+            -webkit-backdrop-filter: blur(15px);
+            padding: 10px;
+            border-radius: 16px;
+            border: 1px solid var(--border-glass);
+            box-shadow: 0 15px 35px rgba(0,0,0,0.12);
+            width: 85%;
+            aspect-ratio: 4/5; /* Better fit for portraits/group photos on phone screens */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+        }
+
+        .media-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.03);
+            border-radius: 10px;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .upload-placeholder-text {
+            position: absolute;
+            font-size: 10px;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            text-align: center;
+            z-index: 1;
+        }
+
+        .media-inner img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            position: relative;
+            z-index: 2;
+        }
+
+        /* --- MOBILE TYPOGRAPHY ENGINE --- */
+        .typo-container {
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            width: 85%;
+            text-align: left;
+        }
+
+        .typo-large {
+            font-family: var(--font-serif);
+            color: var(--text-primary);
+            font-size: clamp(1.8rem, 8vw, 2.6rem);
+            font-weight: 700;
+            font-style: italic;
+            line-height: 1.1;
+            letter-spacing: -0.5px;
+        }
+
+        .typo-small {
+            font-family: var(--font-sans);
+            color: var(--text-secondary);
+            font-size: 10px;
+            text-transform: uppercase;
+            letter-spacing: 3px;
+            margin-bottom: 6px;
+            font-weight: 700;
+        }
+
+        /* Safe Mobile Text Panel */
+        .info-card {
+            background: rgba(0, 0, 0, 0.02);
+            border-left: 2px solid rgba(0, 0, 0, 0.12);
+            padding-left: 14px;
+            width: 85%;
+            pointer-events: none;
+        }
+        .info-card h3 {
+            color: var(--text-primary);
+            font-size: 11px;
+            letter-spacing: 0.5px;
+            margin-bottom: 4px;
+            text-transform: uppercase;
+        }
+        .info-card p {
+            color: var(--text-secondary);
+            font-size: 10px;
+            line-height: 1.5;
+        }
+
+        .cinematic-flash {
+            position: absolute;
+            inset: 0;
+            background: #ffffff;
+            mix-blend-mode: difference;
+            z-index: 100;
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        /* --- SCROLLABLE MOBILE INPUT CONTROL PANEL --- */
+        .control-panel {
+            background: #141417;
+            padding: 16px;
+            border-radius: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            width: 100%;
+            max-width: 430px;
+            border: 1px solid #232329;
+        }
+
+        .control-group {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            background: #1d1d24;
+            padding: 8px 12px;
+            border-radius: 10px;
+            border: 1px solid #2e2e38;
+        }
+
+        .control-group label:first-child {
+            color: #8e8e96;
+            font-size: 10px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            font-weight: 700;
+        }
+
+        .file-btn {
+            background: #ff3b30;
+            color: #ffffff;
+            padding: 6px 14px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 11px;
+            font-weight: bold;
+            letter-spacing: 0.5px;
+        }
+
+        .control-panel input[type="file"] {
+            display: none;
+        }
+
+        /* Double Tap Hint for Mobile Users to Exit Recording Mode */
+        .exit-hint {
+            position: absolute;
+            top: 15px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0,0,0,0.6);
+            color: #fff;
+            padding: 4px 10px;
+            border-radius: 10px;
+            font-size: 9px;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            pointer-events: none;
+            opacity: 0;
+            z-index: 3000;
+            transition: opacity 0.3s;
+        }
+        body.recording-mode .exit-hint {
+            opacity: 1;
+            animation: fadeOutHint 3s forwards 2s;
+        }
+        @keyframes fadeOutHint { to { opacity: 0; } }
+    </style>
+</head>
+<body>
+
+    <!-- Top Action Mobile Bar -->
+    <div class="top-bar">
+        <div style="color: #8e8e96; font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px;">9:16 Vertical System</div>
+        <button class="record-btn" id="record-mode-toggle">
+            <span style="width:6px; height:6px; background:#fff; border-radius:50%;"></span>
+            Record Mode
+        </button>
+    </div>
+
+    <!-- 9:16 True Mobile Frame Canvas -->
+    <div class="canvas-wrapper" id="main-canvas">
+        <div class="exit-hint">Double-tap screen to show buttons again</div>
+        <div class="cinematic-flash" id="flash"></div>
+        <div class="vignette"></div>
+        
+        <!-- Live Scaled HUD Display -->
+        <div class="modern-hud">
+            <div class="hud-top-left"><div class="hud-dot"></div> <span>90 FPS Vertical Engine</span></div>
+            <div class="hud-top-right" id="live-timer">00:00:00:00</div>
+            <div class="hud-bottom-left">Class: 12B សង្គម<br>School: Thmor Sor High School</div>
+            <div class="hud-bottom-right">Bac II Target // 2026<br>Vertical Mode</div>
+        </div>
+
+        <!-- SCENE 01 -->
+        <div class="scene" id="scene1">
+            <div class="typo-container">
+                <span class="typo-small" id="sub1">Memories Last Year</span>
+                <h1 class="typo-large" id="main1">Class 12B សង្គម</h1>
+            </div>
+            <div class="media-frame" id="frame1">
+                <div class="media-inner">
+                    <span class="upload-placeholder-text">Photo Slot 01</span>
+                    <img id="img-slot-1" src="" alt="" style="display:none;">
+                </div>
+            </div>
+        </div>
+
+        <!-- SCENE 02 -->
+        <div class="scene" id="scene2">
+            <div class="media-frame" id="frame2">
+                <div class="media-inner">
+                    <span class="upload-placeholder-text">Photo Slot 02</span>
+                    <img id="img-slot-2" src="" alt="" style="display:none;">
+                </div>
+            </div>
+            <div class="typo-container">
+                <span class="typo-small" id="sub2">Our High School</span>
+                <h1 class="typo-large" id="main2">Thmor Sor High.</h1>
+            </div>
+        </div>
+
+        <!-- SCENE 03 -->
+        <div class="scene" id="scene3">
+            <div class="info-card" id="card3">
+                <h3>The Journey</h3>
+                <p>Every single step taken down these halls has brought us closer together as a family.</p>
+            </div>
+            <div class="media-frame" id="frame3">
+                <div class="media-inner">
+                    <span class="upload-placeholder-text">Photo Slot 03</span>
+                    <img id="img-slot-3" src="" alt="" style="display:none;">
+                </div>
+            </div>
+        </div>
+
+        <!-- SCENE 04 -->
+        <div class="scene" id="scene4">
+            <div class="typo-container">
+                <span class="typo-small" id="sub4">The Big Dream</span>
+                <h1 class="typo-large" id="main4">I wish everyone</h1>
+            </div>
+            <div class="media-frame" id="frame4">
+                <div class="media-inner">
+                    <span class="upload-placeholder-text">Photo Slot 04</span>
+                    <img id="img-slot-4" src="" alt="" style="display:none;">
+                </div>
+            </div>
+        </div>
+
+        <!-- SCENE 05 -->
+        <div class="scene" id="scene5">
+            <div class="typo-container" style="text-align: center; align-items: center;">
+                <span class="typo-small" id="sub5">Ultimate Goal</span>
+                <h1 class="typo-large" id="main5" style="margin-bottom: 10px;">pass Bac II!</h1>
+            </div>
+            <div class="media-frame" id="frame5" style="width: 90%; aspect-ratio: 1/1;">
+                <div class="media-inner">
+                    <span class="upload-placeholder-text">Photo Slot 05</span>
+                    <img id="img-slot-5" src="" alt="" style="display:none;">
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Mobile-Friendly Input Dock Button Stack -->
+    <div class="control-panel">
+        <div class="control-group"><label>01 // 12B សង្គម</label><label class="file-btn" for="upload-1">Upload 1</label><input type="file" id="upload-1" accept="image/*"></div>
+        <div class="control-group"><label>02 // Thmor Sor</label><label class="file-btn" for="upload-2">Upload 2</label><input type="file" id="upload-2" accept="image/*"></div>
+        <div class="control-group"><label>03 // The Journey</label><label class="file-btn" for="upload-3">Upload 3</label><input type="file" id="upload-3" accept="image/*"></div>
+        <div class="control-group"><label>04 // The Wish</label><label class="file-btn" for="upload-4">Upload 4</label><input type="file" id="upload-4" accept="image/*"></div>
+        <div class="control-group"><label>05 // Final Target</label><label class="file-btn" for="upload-5">Upload 5</label><input type="file" id="upload-5" accept="image/*"></div>
+    </div>
+
+    <!-- --- RENDERING ARCHITECTURE SCRIPT --- -->
+    <script>
+        // --- MOBILE CINEMATIC TRIGGER SYSTEM ---
+        const recordBtn = document.getElementById('record-mode-toggle');
+        const mainCanvas = document.getElementById('main-canvas');
+
+        recordBtn.addEventListener('click', () => {
+            document.body.classList.add('recording-mode');
+        });
+
+        // Double tap anywhere on the canvas to exit recording mode and get controls back
+        let lastTap = 0;
+        mainCanvas.addEventListener('touchend', function (e) {
+            const currentTime = new Date().getTime();
+            const tapLength = currentTime - lastTap;
+            if (tapLength < 300 && tapLength > 0) {
+                document.body.classList.remove('recording-mode');
+                e.preventDefault();
+            }
+            lastTap = currentTime;
+        });
+
+        // --- ASSET FILE REPLACEMENT PIPE ---
+        function attachUploader(inputId, imgId) {
+            const uploader = document.getElementById(inputId);
+            const targetImg = document.getElementById(imgId);
+            
+            uploader.addEventListener('change', function(e) {
+                if (e.target.files && e.target.files[0]) {
+                    const reader = new FileReader();
+                    reader.onload = function(event) {
+                        targetImg.src = event.target.result;
+                        targetImg.style.display = 'block';
+                        if(targetImg.previousElementSibling) {
+                            targetImg.previousElementSibling.style.opacity = '0';
+                        }
+                    }
+                    reader.readAsDataURL(e.target.files[0]);
+                }
+            });
+        }
+
+        for(let i=1; i<=5; i++) {
+            attachUploader(`upload-${i}`, `img-slot-${i}`);
+        }
+
+        // --- MOBILE PRECISE 90-FPS ANIMATION ENGINE ---
+        gsap.config({ force3D: true });
+
+        const masterTimeline = gsap.timeline({ repeat: -1 });
+
+        // Initialize state arrays smoothly
+        gsap.set(".scene", { opacity: 0, className: "scene" });
+        gsap.set(["#frame1", "#frame2", "#frame3", "#frame4", "#frame5"], { opacity: 0, scale: 0.93, y: 30 });
+        gsap.set(["#main1", "#main2", "#main4", "#main5", "#card3"], { opacity: 0, y: 15 });
+        gsap.set(["#sub1", "#sub2", "#sub4", "#sub5"], { opacity: 0 });
+
+        function animateMobileScene(sceneId, frameId, textElementId, subTextId) {
+            const tl = gsap.timeline()
+                .set(sceneId, { className: "scene active-scene" })
+                .to(sceneId, { opacity: 1, duration: 0.02 });
+
+            if(subTextId) {
+                tl.to(subTextId, { opacity: 1, duration: 0.4, ease: "power2.out" });
+            }
+            
+            tl.to(textElementId, { opacity: 1, y: 0, duration: 0.6, ease: "power3.out" }, "-=0.2")
+              .to(frameId, { opacity: 1, scale: 1, y: 0, duration: 0.7, ease: "power2.out" }, "-=0.45")
+              .to(frameId, { y: "-=8", duration: 2.4, ease: "sine.inOut" }, "-=0.1");
+              
+            return tl;
+        }
+
+        function triggerMobileCut(oldScene, newScene) {
+            return gsap.timeline()
+                .to("#flash", { opacity: 0.15, duration: 0.08, ease: "power2.in" })
+                .set(oldScene, { className: "scene" })
+                .set(newScene, { className: "scene active-scene" })
+                .to("#flash", { opacity: 0, duration: 0.35, ease: "power2.out" });
+        }
+
+        // --- MASTER LOOP PIPELINE RUNNER ---
+        masterTimeline.add(animateMobileScene("#scene1", "#frame1", "#main1", "#sub1")).to({}, { duration: 1.6 }); 
+        masterTimeline.add(triggerMobileCut("#scene1", "#scene2"));
+        
+        masterTimeline.add(animateMobileScene("#scene2", "#frame2", "#main2", "#sub2")).to({}, { duration: 1.6 });
+        masterTimeline.add(triggerMobileCut("#scene2", "#scene3"));
+        
+        masterTimeline.add(animateMobileScene("#scene3", "#frame3", "#card3", null)).to({}, { duration: 1.6 });
+        masterTimeline.add(triggerMobileCut("#scene3", "#scene4"));
+        
+        masterTimeline.add(animateMobileScene("#scene4", "#frame4", "#main4", "#sub4")).to({}, { duration: 1.6 });
+        masterTimeline.add(triggerMobileCut("#scene4", "#scene5"));
+        
+        masterTimeline.add(animateMobileScene("#scene5", "#frame5", "#main5", "#sub5")).to({}, { duration: 2.2 });
+        masterTimeline.to("#flash", { opacity: 0.2, duration: 0.12, ease: "power1.in" })
+                      .set("#scene5", { className: "scene" })
+                      .to("#flash", { opacity: 0, duration: 0.3 });
+
+        // HUD Millisecond Counter Loop (Optimized Frame Interval)
+        setInterval(() => {
+            const d = new Date();
+            const ms = String(Math.floor(d.getMilliseconds() / 10)).padStart(2, '0');
+            const sec = String(d.getSeconds()).padStart(2, '0');
+            const min = String(d.getMinutes()).padStart(2, '0');
+            document.getElementById('live-timer').innerText = `${min}:${sec}:${ms}`;
+        }, 33);
+    </script>
+</body>
+</html>
